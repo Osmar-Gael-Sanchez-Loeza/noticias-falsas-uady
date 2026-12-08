@@ -3,10 +3,6 @@
 - Entrenamiento: version 1.0 del corpus (train.xlsx + development.xlsx, 971 noticias, 2018).
 - Prueba: version 2.0 (test.xlsx, 572 noticias, nov 2020 - mar 2021).
 
-Probar con noticias de otra epoca y otros temas (COVID-19) es mas dificil que
-partir un solo corpus al azar, pero se parece mas a lo que pasara con noticias
-nuevas de la UADY.
-
 Fuente: https://github.com/jpposadas/FakeNewsCorpusSpanish (licencia CC BY 4.0).
 
 Uso:  python -m datos.entrenar_clasificador
