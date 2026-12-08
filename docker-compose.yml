@@ -1,0 +1,50 @@
+# Entorno local: PostgreSQL, MongoDB, la API y dos workers.
+#   cp variables.ejemplo .env      (y cambiar los valores)
+#   docker compose up --build
+#   abrir http://localhost:8000
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: noticias
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: noticias
+    volumes: [pg_datos:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U noticias"]
+      interval: 5s
+      retries: 10
+
+  mongo:
+    image: mongo:7
+    volumes: [mongo_datos:/data/db]
+
+  api:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: postgresql://noticias:${POSTGRES_PASSWORD}@postgres:5432/noticias
+      MONGODB_URI: mongodb://mongo:27017
+      JWT_SECRET: ${JWT_SECRET}
+      WORKER_TOKEN: ${WORKER_TOKEN}
+      WORKER_URLS: http://worker1:8000,http://worker2:8000
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    depends_on:
+      postgres: {condition: service_healthy}
+      mongo: {condition: service_started}
+
+  worker1:
+    build: .
+    command: uvicorn worker.main:app --host 0.0.0.0 --port 8000
+    environment: {WORKER_TOKEN: "${WORKER_TOKEN}"}
+
+  worker2:
+    build: .
+    command: uvicorn worker.main:app --host 0.0.0.0 --port 8000
+    environment: {WORKER_TOKEN: "${WORKER_TOKEN}"}
+
+volumes:
+  pg_datos:
+  mongo_datos:

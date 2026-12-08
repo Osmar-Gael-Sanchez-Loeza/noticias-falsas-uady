@@ -1,0 +1,6 @@
+# Copiar a .env y cambiar TODOS los valores. El archivo .env no se sube a git.
+POSTGRES_PASSWORD=cambiar-esta-clave
+JWT_SECRET=cambiar-por-una-cadena-larga-al-azar
+WORKER_TOKEN=cambiar-por-otra-cadena-larga-al-azar
+ADMIN_EMAIL=verificador@ejemplo.com
+ADMIN_PASSWORD=cambiar-esta-clave-tambien

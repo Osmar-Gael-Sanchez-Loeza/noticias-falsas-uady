@@ -1,0 +1,17 @@
+{
+  "entrenamiento": 971,
+  "prueba": 572,
+  "exactitud": 0.7133,
+  "f1_falsas": 0.6746,
+  "f1_macro": 0.7092,
+  "matriz_confusion": [
+    [
+      238,
+      48
+    ],
+    [
+      116,
+      170
+    ]
+  ]
+}

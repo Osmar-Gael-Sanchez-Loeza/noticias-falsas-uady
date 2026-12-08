@@ -1,0 +1,13 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+modelos/
+.venv/
+venv/
+# Contenido de la UADY: se usa local y se sube por la API, no se publica en GitHub
+datos/uady/*.jsonl
+datos/uady/manual/*.txt
+
+datos/uady/crudo/

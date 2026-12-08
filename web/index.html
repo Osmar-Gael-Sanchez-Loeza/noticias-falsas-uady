@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detector de noticias falsas UADY</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1d2433; }
+    h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+    .sub { color: #5b6475; margin-top: 0; }
+    section { border: 1px solid #d8dde6; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+    input, textarea, button { font: inherit; }
+    input, textarea { width: 100%; box-sizing: border-box; padding: .5rem; margin: .25rem 0 .75rem; border: 1px solid #c3cad6; border-radius: 6px; }
+    textarea { min-height: 160px; }
+    button { padding: .5rem 1rem; border: 0; border-radius: 6px; background: #003b71; color: #fff; cursor: pointer; }
+    button.secundario { background: #e8ecf2; color: #1d2433; }
+    .oculto { display: none; }
+    .resultado { padding: .75rem; border-radius: 6px; }
+    .probablemente_falsa { background: #fde8e8; }
+    .dudosa { background: #fff6dd; }
+    .probablemente_verdadera { background: #e6f6ea; }
+    .error { color: #b42318; }
+    small { color: #5b6475; }
+  </style>
+</head>
+<body>
+  <h1>Detector de noticias falsas sobre la UADY</h1>
+  <p class="sub">Compara una noticia con los comunicados oficiales de la UADY y con el estilo de noticias falsas conocidas.</p>
+
+  <section id="acceso">
+    <h2>Iniciar sesión</h2>
+    <label>Correo <input id="email" type="email" autocomplete="username"></label>
+    <label>Contraseña (mínimo 8 caracteres) <input id="password" type="password" autocomplete="current-password"></label>
+    <button id="btn-login">Entrar</button>
+    <button id="btn-registro" class="secundario">Crear cuenta</button>
+    <p id="msg-acceso" class="error"></p>
+  </section>
+
+  <section id="analisis" class="oculto">
+    <p>Sesión: <strong id="quien"></strong> <button id="btn-salir" class="secundario">Salir</button></p>
+    <label>Pega la noticia <textarea id="texto" maxlength="20000"></textarea></label>
+    <button id="btn-analizar">Analizar</button>
+    <p id="msg-analisis" class="error"></p>
+    <div id="resultado" class="resultado oculto"></div>
+  </section>
+
+  <p><small>Proyecto académico, Programación Avanzada, MCC FMAT-UADY. No es un servicio oficial de la UADY. API documentada en <a href="/docs">/docs</a>.</small></p>
+  <script src="/app.js"></script>
+</body>
+</html>

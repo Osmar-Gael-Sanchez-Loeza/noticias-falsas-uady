@@ -1,0 +1,214 @@
+% Reporte del proyecto final - Programacion Avanzada (MCC, FMAT-UADY)
+% Para Overleaf: subir esta carpeta completa (main.tex y figuras/) y compilar con pdfLaTeX.
+% Lo marcado con \pendiente{...} (en rojo) se reemplaza con datos propios antes de entregar.
+\documentclass[11pt,letterpaper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx,booktabs,hyperref,xcolor,tikz,enumitem,amsmath}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\newcommand{\pendiente}[1]{\textcolor{red}{[#1]}}
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue!50!black}
+\setlist{itemsep=2pt}
+
+\begin{document}
+
+% ---------------- Portada ----------------
+\begin{titlepage}
+\centering
+{\large Universidad Autónoma de Yucatán\par Facultad de Matemáticas\par Maestría en Ciencias de la Computación\par}
+\vspace{3cm}
+{\LARGE\bfseries Detector de noticias falsas sobre la UADY\par}
+\vspace{0.5cm}
+{\large Proyecto final de Programación Avanzada\par}
+\vspace{3cm}
+{\large \pendiente{Integrante 1}\par \pendiente{Integrante 2}\par}
+\vspace{1.5cm}
+{\large Profesor: \pendiente{nombre del profesor}\par}
+\vfill
+{\large Mérida, Yucatán, 8 de diciembre de 2026\par}
+\vspace{0.5cm}
+{\small Repositorio: \pendiente{URL de GitHub} \quad Aplicación: \pendiente{URL de Render}\par}
+\end{titlepage}
+
+% ---------------- Problema ----------------
+\section{Descripción del problema}
+
+Las noticias falsas sobre una universidad (suspensiones de clases, fechas de inscripción, montos de cuotas o becas) pueden circular en redes sociales y mensajería antes de que la institución las aclare. La UADY difunde sus decisiones por su página web, Radio Universidad, boletines de prensa y sus cuentas oficiales en redes sociales, y en sus comunicados invita a mantenerse informado por esos medios.
+
+El proyecto construye una aplicación web, desplegada en la nube, que recibe el texto de una noticia sobre la UADY y responde dos preguntas:
+\begin{enumerate}
+  \item ¿Algún comunicado oficial de la UADY la respalda, la contradice (mismo tema con fechas o montos distintos) o no la menciona?
+  \item ¿Qué tan probable es que sea falsa, considerando ese respaldo y el estilo de redacción?
+\end{enumerate}
+
+La segunda pregunta usa un clasificador entrenado con un corpus público de noticias falsas en español. Como no existe un conjunto público de noticias falsas sobre la UADY, el sistema da más peso a la comparación con comunicados oficiales que al estilo.
+
+% ---------------- Metodologia ----------------
+\section{Metodología}
+
+\subsection{Arquitectura}
+
+La aplicación tiene cuatro servicios en Render (plan gratuito): una base PostgreSQL, la API (FastAPI) y dos servicios \emph{worker} que calculan firmas MinHash. Opcionalmente, el texto completo de las noticias se guarda en MongoDB (Atlas, plan gratuito); si no se configura, se guarda como JSON en PostgreSQL.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=0.6cm and 1.1cm, every node/.style={font=\small},
+  caja/.style={draw, rounded corners, align=center, minimum width=2.8cm, minimum height=0.9cm},
+  flecha/.style={-{Latex[length=2mm]}}]
+\node[caja] (nav) {Navegador\\ \footnotesize página HTML};
+\node[caja, right=1.8cm of nav, fill=blue!8] (api) {API FastAPI\\ \footnotesize JWT, roles, límite};
+\node[caja, right=1.6cm of api, yshift=1.6cm] (pg) {PostgreSQL\\ \footnotesize datos estructurados};
+\node[caja, right=1.6cm of api] (mongo) {MongoDB / JSON\\ \footnotesize texto completo};
+\node[caja, right=1.6cm of api, yshift=-1.6cm] (w1) {Worker 1};
+\node[caja, below=0.3cm of w1] (w2) {Worker 2};
+\draw[flecha] (nav) -- node[above]{\footnotesize HTTPS} (api);
+\draw[flecha] (api.east) -- (pg.west);
+\draw[flecha] (api) -- (mongo);
+\draw[flecha] (api.east) -- (w1.west);
+\draw[flecha] (api.east) -- (w2.west);
+\end{tikzpicture}
+\caption{Arquitectura desplegada en Render. La API es el único punto de entrada; reparte el cálculo de firmas entre los workers.}
+\end{figure}
+
+\subsection{Bases de datos de origen}
+
+\begin{itemize}
+  \item \textbf{Comunicados oficiales de la UADY} (verdaderos): descargados de sitios oficiales con un script que respeta \texttt{robots.txt} y espera 2 segundos entre peticiones. Se obtuvieron \pendiente{N} comunicados. Se usan solo con fines académicos y no se republican.
+  \item \textbf{Spanish Fake News Corpus (FakeDeS)}: versión 1.0 (971 noticias de 2018, 50\% falsas) para entrenar y versión 2.0 (572 noticias de noviembre de 2020 a marzo de 2021, balanceadas) para probar. Licencia CC BY 4.0 \cite{fakedes2021,posadas2019}.
+  \item \textbf{Conjunto de prueba UADY}: fragmentos de comunicados reales (verdaderos) y los mismos fragmentos con números, fechas o meses alterados (falsos sintéticos), más \pendiente{M} rumores reales desmentidos por la UADY.
+\end{itemize}
+
+\textbf{Datos estructurados (PostgreSQL).} Tablas \texttt{usuarios}, \texttt{fuentes}, \texttt{noticias} (metadatos y huella SHA-256 para evitar duplicados), \texttt{etiquetas} (veredicto de un verificador) y \texttt{consultas} (bitácora sin el texto, solo su huella).
+
+\textbf{Datos no estructurados.} El texto completo de cada noticia como documento JSON en MongoDB o, sin MongoDB, en la tabla \texttt{textos\_json}.
+
+\subsection{Estructuras de datos}
+
+Todo texto se normaliza (minúsculas, sin acentos, sin palabras vacías) y se parte en \emph{shingles} de 3 palabras seguidas.
+
+\paragraph{Índice invertido.} Diccionario palabra $\to$ \{documento: frecuencia\}. Una consulta suma, para cada palabra, la frecuencia por su \emph{idf} y divide entre la raíz de la longitud del documento.
+\begin{itemize}
+  \item Construcción: $O(N)$, con $N$ el total de palabras de la colección.
+  \item Consulta: $O(\sum_{p \in Q} |L_p| + c \log k)$; solo se recorren las listas $L_p$ de las palabras de la consulta $Q$, no toda la colección.
+  \item Espacio: $O(N)$.
+\end{itemize}
+
+\paragraph{MinHash.} Cada documento se resume en una firma de $K=128$ enteros, $f_i = \min_{x \in S} h_i(x)$, con $h_i(x) = (a_i x + b_i) \bmod P$ y $P = 2^{31}-1$. La fracción de posiciones iguales entre dos firmas estima la similitud de Jaccard $J(A,B) = |A\cap B|/|A\cup B|$ con error típico $1/\sqrt{K} \approx 0.09$. Calcular una firma cuesta $O(S \cdot K)$ para $S$ shingles.
+
+\paragraph{LSH (\emph{locality-sensitive hashing}).} La firma se parte en $b=32$ bandas de $r=4$ filas; dos documentos son candidatos si coinciden en al menos una banda completa. La probabilidad de ser candidatos con similitud $s$ es $1-(1-s^r)^b$, con umbral aproximado $(1/b)^{1/r} \approx 0.42$. Insertar y consultar cuesta $O(b)$ más los candidatos devueltos, en lugar de comparar contra los $n$ comunicados ($O(n)$ por consulta y $O(n^2)$ para todos los pares).
+
+\paragraph{Verificación.} Para una consulta se juntan los candidatos de LSH y los 10 mejores del índice invertido. A cada uno se le calcula la similitud exacta $\max(J_{\text{shingles}}, |Q\cap D|/|Q|)$; la contención $|Q\cap D|/|Q|$ cubre rumores cortos frente a comunicados largos. Si el mejor candidato supera 0.55 y no hay datos distintos, la noticia está \emph{respaldada}; si supera 0.30 y menciona números, fechas o meses que no están en el comunicado, lo \emph{contradice}.
+
+\paragraph{Clasificador de estilo.} TF-IDF de unigramas y bigramas con regresión logística (scikit-learn). Entrenar cuesta $O(n\,t)$ para vectorizar $n$ textos de $t$ palabras más las iteraciones del optimizador; predecir cuesta $O(t)$.
+
+\subsection{Paralelismo y procesamiento distribuido}
+
+Calcular las firmas MinHash es la parte más costosa al construir el índice, y cada firma es independiente de las demás.
+
+\begin{itemize}
+  \item \textbf{Paralelo:} \texttt{multiprocessing.Pool} reparte los documentos en $4p$ bloques entre $p$ procesos. Se usan procesos y no hilos porque el GIL de CPython ejecuta un solo hilo de Python a la vez y este cálculo es de CPU.
+  \item \textbf{Distribuido (map-reduce):} la API parte los documentos en un bloque por worker, los envía por HTTP al mismo tiempo (\texttt{asyncio} + \texttt{httpx}) y une los resultados. Si un worker falla o no despierta a tiempo, su bloque se calcula localmente (tolerancia a fallas).
+  \item Todas las funciones hash usan una semilla fija y \texttt{blake2b} en lugar de \texttt{hash()} de Python, que cambia entre procesos; así las firmas de distintos procesos y servidores son comparables.
+\end{itemize}
+
+\subsection{Web y API REST}
+
+FastAPI genera la documentación interactiva en \texttt{/docs}. Rutas principales: \texttt{POST /auth/registro}, \texttt{POST /auth/login}, \texttt{POST /noticias/analizar}, \texttt{POST /noticias/similares}, \texttt{POST /noticias/\{id\}/etiqueta}, \texttt{POST /admin/comunicados}, \texttt{POST /admin/reindexar} y \texttt{GET /estadisticas}. La página web es HTML y JavaScript sin dependencias externas.
+
+\subsection{Ciberseguridad}
+
+\begin{itemize}
+  \item \textbf{Autenticación:} contraseñas con hash Argon2; sesiones con JWT firmado (HS256) que vence en 60 minutos; el algoritmo se fija al validar para rechazar tokens sin firma.
+  \item \textbf{Autorización por roles:} \texttt{usuario} analiza; \texttt{verificador} carga comunicados, etiqueta y reindexa. El rol se lee de la base en cada petición, no del token.
+  \item \textbf{Límite de peticiones} por IP en login, registro y análisis (slowapi).
+  \item \textbf{Validación de entradas} con Pydantic (longitudes máximas, correo válido, veredictos permitidos).
+  \item \textbf{Secretos} solo en variables de entorno; Render genera \texttt{JWT\_SECRET} y \texttt{WORKER\_TOKEN}.
+  \item \textbf{Workers protegidos} con un secreto compartido comparado en tiempo constante.
+  \item \textbf{Navegador:} encabezados \texttt{Content-Security-Policy}, \texttt{X-Frame-Options} y \texttt{X-Content-Type-Options}; el resultado se muestra con \texttt{textContent} para evitar XSS; el token vive solo en memoria.
+  \item \textbf{Privacidad:} la bitácora guarda la huella SHA-256 del texto consultado, no el texto.
+\end{itemize}
+
+% ---------------- Resultados ----------------
+\section{Resultados}
+
+\subsection{Clasificador de estilo (FakeDeS)}
+
+Entrenado con 971 noticias de 2018 y probado con 572 noticias de 2020--2021 (otra época y otros temas, como COVID-19):
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Métrica & Valor \\
+\midrule
+Exactitud & 0.713 \\
+F1 (clase falsa) & 0.675 \\
+F1 macro & 0.709 \\
+\bottomrule
+\end{tabular}
+\quad
+\begin{tabular}{lcc}
+\toprule
+ & Pred. verdadera & Pred. falsa \\
+\midrule
+Verdadera & 238 & 48 \\
+Falsa & 116 & 170 \\
+\bottomrule
+\end{tabular}
+\caption{Desempeño del clasificador en el conjunto de prueba de FakeDeS 2021 y matriz de confusión.}
+\end{table}
+
+El clasificador deja pasar 116 de 286 noticias falsas: por sí solo no basta, lo que justifica dar más peso a la verificación contra comunicados oficiales.
+
+\subsection{Verificación con noticias de la UADY}
+
+\pendiente{Pegar aquí los resultados de \texttt{python -m datos.evaluar\_uady} (archivo reporte/metricas\_uady.json): comunicados indexados, casos, exactitud, F1 y matriz de confusión. Aclarar que los falsos alterados son sintéticos.}
+
+\subsection{Tiempos de paralelismo y distribución}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+Modo & Procesos / workers & Segundos & Aceleración \\
+\midrule
+Secuencial & 1 & 4.26 & 1.00 \\
+Paralelo & 2 & 2.43 & 1.75 \\
+Paralelo & 4 & 2.40 & 1.77 \\
+Distribuido (2 workers locales) & 2 & 2.63 & 1.62 \\
+\bottomrule
+\end{tabular}
+\caption{Firmas MinHash de 6,172 documentos, mediana de 3 corridas, en un equipo de 2 núcleos. \pendiente{Repetir con \texttt{datos.medir\_paralelismo} en su equipo y con los workers de Render.}}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.7\textwidth]{figuras/tiempos.png}
+\caption{Tiempo de cálculo de firmas por modo de ejecución.}
+\end{figure}
+
+Con 2 núcleos la aceleración se acerca a 2 y no mejora con 4 procesos, porque no hay más núcleos físicos. La versión distribuida paga el costo de serializar a JSON y enviar los textos por HTTP; conviene cuando cada worker es una máquina distinta. En el plan gratuito de Render cada servicio tiene 0.1 CPU, así que ahí la ventaja de distribuir es repartir la carga y la memoria, no la velocidad.
+
+\subsection{Pruebas}
+
+24 pruebas con pytest, todas aprobadas: estructuras con casos frontera (texto vacío, una sola palabra, último elemento al partir bloques, firma vacía), verificador (copia fiel, rumor corto, fecha alterada, tema sin relación) y API (registro, login incorrecto, token inválido, usuario sin permiso de verificador, duplicados, validaciones y encabezados de seguridad).
+
+% ---------------- Conclusion ----------------
+\section{Conclusión}
+
+El sistema combina dos señales: la comparación con comunicados oficiales, apoyada en un índice invertido y en MinHash con LSH, y un clasificador de estilo. La comparación está diseñada para detectar rumores que copian un aviso real y le cambian una fecha o un monto \pendiente{confirmar con los resultados de la sección 3.2}, mientras que el clasificador por sí solo alcanzó una exactitud de 0.71 en noticias de otra época. Las firmas MinHash permiten paralelizar y distribuir la construcción del índice sin coordinación entre procesos.
+
+Limitaciones: no detecta noticias falsas sobre temas que la UADY nunca comunicó (solo las marca como \emph{sin respaldo}); los falsos de prueba son en parte sintéticos; y el plan gratuito de Render duerme los servicios tras 15 minutos sin tráfico. Trabajo futuro: ampliar el corpus con rumores reales desmentidos, actualizar los comunicados automáticamente y usar un modelo de lenguaje en español para comparar significado y no solo palabras.
+
+\begin{thebibliography}{9}
+\bibitem{fakedes2021} H. Gómez-Adorno, J. P. Posadas-Durán, G. Bel Enguix y C. Porto Capetillo. Overview of FakeDeS at IberLEF 2021: Fake News Detection in Spanish Shared Task. \emph{Procesamiento del Lenguaje Natural}, 67:223--231, 2021.
+\bibitem{posadas2019} J. P. Posadas-Durán, H. Gómez-Adorno, G. Sidorov y J. J. M. Escobar. Detection of fake news in a new corpus for the Spanish language. \emph{Journal of Intelligent \& Fuzzy Systems}, 36(5):4869--4876, 2019.
+\bibitem{broder1997} A. Z. Broder. On the resemblance and containment of documents. \emph{Compression and Complexity of Sequences}, 1997.
+\bibitem{mmds} J. Leskovec, A. Rajaraman y J. D. Ullman. \emph{Mining of Massive Datasets}, cap. 3. Cambridge University Press, 3.ª ed., 2020.
+\bibitem{clrs} T. H. Cormen, C. E. Leiserson, R. L. Rivest y C. Stein. \emph{Introduction to Algorithms}, 4.ª ed. MIT Press, 2022.
+\bibitem{render} Render. Deploy for Free. \url{https://render.com/docs/free}.
+\end{thebibliography}
+
+\end{document}

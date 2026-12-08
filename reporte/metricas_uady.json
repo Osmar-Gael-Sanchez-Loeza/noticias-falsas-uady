@@ -1,0 +1,17 @@
+{
+  "comunicados_indexados": 4993,
+  "casos": 9967,
+  "falsos_en_prueba": 4974,
+  "exactitud": 0.9989,
+  "f1_falsas": 0.9989,
+  "matriz_confusion": [
+    [
+      4993,
+      0
+    ],
+    [
+      11,
+      4963
+    ]
+  ]
+}

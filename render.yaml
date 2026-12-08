@@ -1,0 +1,77 @@
+# Blueprint de Render: crea la base de datos, la API y dos workers en el plan gratuito.
+# En Render: New > Blueprint > elegir este repositorio.
+#
+# Limites del plan gratuito (https://render.com/docs/free):
+# - Los web services se duermen tras 15 minutos sin trafico y tardan ~1 minuto en despertar.
+# - La base de datos Postgres gratuita expira 30 dias despues de crearse.
+
+databases:
+  - name: noticias-db
+    plan: free
+    databaseName: noticias
+    user: noticias
+
+envVarGroups:
+  - name: noticias-compartido
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      # Secreto que comparten la API y los workers. Render lo genera al azar.
+      - key: WORKER_TOKEN
+        generateValue: true
+
+services:
+  - type: web
+    name: noticias-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python -m datos.entrenar_clasificador
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /salud
+    envVars:
+      - fromGroup: noticias-compartido
+      - key: DATABASE_URL
+        fromDatabase:
+          name: noticias-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: WORKER_1_URL
+        fromService:
+          type: web
+          name: noticias-worker-1
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: WORKER_2_URL
+        fromService:
+          type: web
+          name: noticias-worker-2
+          envVarKey: RENDER_EXTERNAL_URL
+      # Render los pide al crear el Blueprint; no se guardan en git.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Opcional: cadena de conexion de MongoDB Atlas (cluster gratuito).
+      # Si se deja vacia, el texto se guarda como JSON en Postgres.
+      - key: MONGODB_URI
+        sync: false
+
+  - type: web
+    name: noticias-worker-1
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-worker.txt
+    startCommand: uvicorn worker.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /salud
+    envVars:
+      - fromGroup: noticias-compartido
+
+  - type: web
+    name: noticias-worker-2
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-worker.txt
+    startCommand: uvicorn worker.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /salud
+    envVars:
+      - fromGroup: noticias-compartido

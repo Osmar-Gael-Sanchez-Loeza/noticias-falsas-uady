@@ -1,0 +1,24 @@
+{
+  "documentos": 6172,
+  "nucleos_maquina": 12,
+  "mediciones": [
+    {
+      "modo": "secuencial",
+      "procesos": 1,
+      "segundos": 5.895,
+      "aceleracion": 1.0
+    },
+    {
+      "modo": "paralelo",
+      "procesos": 2,
+      "segundos": 5.942,
+      "aceleracion": 0.99
+    },
+    {
+      "modo": "paralelo",
+      "procesos": 4,
+      "segundos": 3.989,
+      "aceleracion": 1.48
+    }
+  ]
+}

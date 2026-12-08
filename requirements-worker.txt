@@ -1,0 +1,7 @@
+# Workers (servicios noticias-worker-1 y noticias-worker-2): solo lo necesario
+# para calcular firmas MinHash, asi arrancan rapido y usan poca memoria.
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+pydantic==2.10.4
+numpy==2.2.1
+httpx==0.28.1
