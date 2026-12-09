@@ -7,6 +7,8 @@ Es un sitio web donde un usuario pega una noticia sobre la UADY y recibe dos res
 
 No es un servicio oficial de la UADY.
 
+Corriendo durante 30 días en: https://noticias-api-h7l7.onrender.com
+
 ---
 
 ## Índice
