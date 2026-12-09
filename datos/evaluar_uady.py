@@ -1,7 +1,7 @@
 """Evalua el verificador con un conjunto de prueba de noticias sobre la UADY.
 
 Como no existe un conjunto publico de noticias falsas sobre la UADY, el
-conjunto de prueba se arma asi (y en el reporte se dice explicitamente):
+conjunto de prueba se arma asi:
 - Verdaderas: un fragmento (primeras oraciones) de cada comunicado real.
 - Falsas sinteticas: el mismo fragmento con numeros, fechas o meses cambiados,
   que es la forma mas comun de un rumor que imita a un comunicado.
