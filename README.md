@@ -1,7 +1,5 @@
 # Detector de noticias falsas sobre la UADY
 
-Proyecto final de Programación Avanzada (MCC, FMAT-UADY).
-
 Es un sitio web donde un usuario pega una noticia sobre la UADY y recibe dos respuestas:
 
 1. **Si un comunicado oficial de la UADY la respalda**, la contradice (mismo tema pero con fechas o montos cambiados) o no la menciona.
@@ -13,37 +11,34 @@ No es un servicio oficial de la UADY.
 
 ## Índice
 
-1. [Qué necesitas instalar](#1-qué-necesitas-instalar)
-2. [Probarlo en tu computadora](#2-probarlo-en-tu-computadora)
+1. [Qué se necesita instalar](#1-qué-se-necesita-instalar)
+2. [Probarlo en computadora local](#2-probarlo-en-computadora-local)
 3. [Cargar comunicados de la UADY](#3-cargar-comunicados-de-la-uady)
-4. [Probar los workers en tu computadora (opcional)](#4-probar-los-workers-en-tu-computadora-opcional)
+4. [Probar los workers en computadora local](#4-probar-los-workers-en-computadora-local)
 5. [Publicarlo en Render](#5-publicarlo-en-render)
-6. [Sacar los resultados para el reporte](#6-sacar-los-resultados-para-el-reporte)
-7. [Problemas comunes](#7-problemas-comunes)
-8. [Cómo está organizado el proyecto](#8-cómo-está-organizado-el-proyecto)
 
 ---
 
-## 1. Qué necesitas instalar
+## 1. Qué se necesita instalar
 
-| Programa | Para qué | Cómo comprobar que ya lo tienes |
+| Programa | Para qué | Cómo comprobar que ya se tiene |
 | --- | --- | --- |
 | **Python 3.12 o 3.13** (no 3.14: algunas librerías todavía no tienen versión para 3.14) | Correr el proyecto | `python --version` |
 | **Git** | Subir el código a GitHub | `git --version` |
 | Cuenta de **GitHub** | Guardar el código; Render lo toma de ahí | — |
 | Cuenta de **Render** (gratis, se puede entrar con GitHub) | Publicar el sitio en internet | — |
 
-En Windows, al instalar Python marca la casilla **"Add Python to PATH"**.
+En Windows, al instalar Python marcar la casilla **"Add Python to PATH"**.
 
 ---
 
-## 2. Probarlo en tu computadora
+## 2. Probarlo en computadora local
 
 Tarda unos 10 minutos. Todos los comandos se escriben en una terminal abierta **dentro de la carpeta del proyecto**.
 
 ### 2.1 Crear un entorno virtual
 
-Un entorno virtual es una carpeta `.venv` donde se instalan las librerías del proyecto sin mezclarse con las demás de tu computadora.
+Un entorno virtual es una carpeta `.venv` donde se instalan las librerías del proyecto sin mezclarse con las demás de una computadora.
 
 **Windows (PowerShell):**
 ```powershell
@@ -57,7 +52,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Sabrás que funcionó porque la línea de la terminal empieza con `(.venv)`. Cada vez que abras una terminal nueva hay que volver a activarlo (solo la segunda línea).
+Se sabrá que funcionó porque la línea de la terminal empieza con `(.venv)`. Cada vez que se abra una terminal nueva hay que volver a activarlo (solo la segunda línea).
 
 ### 2.2 Instalar las librerías
 
@@ -85,7 +80,7 @@ Resultado esperado: **`24 passed`**.
 
 ### 2.5 Arrancar el servidor
 
-Primero se define la cuenta de **verificador** (la cuenta administradora, que puede cargar comunicados). Cambia el correo y la contraseña por los que quieras.
+Primero se define la cuenta de **verificador** (la cuenta administradora, que puede cargar comunicados). Cambiar el correo y la contraseña por los que se quiera.
 
 **Windows (PowerShell):**
 ```powershell
@@ -103,23 +98,23 @@ export JWT_SECRET="cualquier-texto-largo-y-al-azar"
 uvicorn app.main:app --reload
 ```
 
-Deja esa terminal abierta mientras pruebas. Para detener el servidor: `Ctrl + C`.
+Dejar esa terminal abierta mientras se prueba. Para detener el servidor: `Ctrl + C`.
 
 ### 2.6 Usarlo
 
-- **Sitio web:** abre <http://localhost:8000>. Crea una cuenta (contraseña de 8 caracteres o más), pega una noticia y presiona **Analizar**.
-- **Documentación de la API:** <http://localhost:8000/docs>. Ahí se puede probar cada ruta. Para las que piden sesión, presiona **Authorize** y escribe el correo y la contraseña.
+- **Sitio web:** abre <http://localhost:8000>. Crear una cuenta (contraseña de 8 caracteres o más), pegar una noticia y presionar **Analizar**.
+- **Documentación de la API:** <http://localhost:8000/docs>. Ahí se puede probar cada ruta. Para las que piden sesión, presionar **Authorize** y escribir el correo y la contraseña.
 - **Estado del servidor:** <http://localhost:8000/salud>.
 
 Mientras no se carguen comunicados, todas las noticias saldrán como "Ningún comunicado oficial la respalda". Es lo esperado: falta el paso 3.
 
-En local los datos se guardan en el archivo `local.db` (SQLite). Si quieres empezar de cero, detén el servidor y borra ese archivo.
+En local los datos se guardan en el archivo `local.db` (SQLite). Si se quiere empezar de cero, se debe detener el servidor y borrar ese archivo.
 
 ---
 
 ## 3. Cargar comunicados de la UADY
 
-Los comunicados se descargan primero a tu computadora y luego se suben a la API (la local o la de Render).
+Los comunicados se descargan primero en la computadora local y luego se suben a la API (la local o la de Render).
 
 ### 3.1 Descargarlos automáticamente
 
@@ -131,7 +126,7 @@ python -m datos.scraper_uady --max 150
 
 ### 3.2 Agregarlos a mano (si el scraper no los encuentra)
 
-Crea un archivo `.txt` por comunicado en `datos/uady/manual/`, con este formato:
+Crear un archivo `.txt` por comunicado en `datos/uady/manual/`, con este formato:
 
 ```
 Título del comunicado
@@ -153,7 +148,7 @@ python -m datos.subir_comunicados --api http://localhost:8000 --email verificado
 
 Pide la contraseña del verificador. Debe responder algo como `{'nuevos': 45, 'repetidos': 0, 'comunicados': 45}`. Si se sube dos veces el mismo comunicado, se cuenta como repetido y no se duplica.
 
-Ahora prueba en el sitio con un párrafo copiado de un comunicado (debe salir "respaldada") y con el mismo párrafo cambiándole una fecha (debe salir "contradice").
+Ahora se debe probar en el sitio con un párrafo copiado de un comunicado (debe salir "respaldada") y con el mismo párrafo cambiándole una fecha (debe salir "contradice").
 
 ---
 
@@ -174,7 +169,7 @@ $env:WORKER_URLS = "http://localhost:8101,http://localhost:8102"
 uvicorn app.main:app
 ```
 
-En <http://localhost:8000/docs>, con la sesión del verificador, ejecuta `POST /admin/reindexar` con `modo = distribuido`. La respuesta debe mostrar los dos workers con `"estado": "ok"`.
+En <http://localhost:8000/docs>, con la sesión del verificador, ejecutar `POST /admin/reindexar` con `modo = distribuido`. La respuesta debe mostrar los dos workers con `"estado": "ok"`.
 
 ---
 
