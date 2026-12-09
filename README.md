@@ -1,0 +1,228 @@
+# Detector de noticias falsas sobre la UADY
+
+Es un sitio web donde un usuario pega una noticia sobre la UADY y recibe dos respuestas:
+
+1. **Si un comunicado oficial de la UADY la respalda**, la contradice (mismo tema pero con fechas o montos cambiados) o no la menciona.
+2. **La probabilidad de que sea falsa**, combinando lo anterior con un modelo que aprendió cómo se redactan las noticias falsas en español.
+
+No es un servicio oficial de la UADY.
+
+---
+
+## Índice
+
+1. [Qué se necesita instalar](#1-qué-se-necesita-instalar)
+2. [Probarlo en computadora local](#2-probarlo-en-computadora-local)
+3. [Cargar comunicados de la UADY](#3-cargar-comunicados-de-la-uady)
+4. [Probar los workers en computadora local](#4-probar-los-workers-en-computadora-local)
+5. [Publicarlo en Render](#5-publicarlo-en-render)
+
+---
+
+## 1. Qué se necesita instalar
+
+| Programa | Para qué | Cómo comprobar que ya se tiene |
+| --- | --- | --- |
+| **Python 3.12 o 3.13** (no 3.14: algunas librerías todavía no tienen versión para 3.14) | Correr el proyecto | `python --version` |
+| **Git** | Subir el código a GitHub | `git --version` |
+| Cuenta de **GitHub** | Guardar el código; Render lo toma de ahí | — |
+| Cuenta de **Render** (gratis, se puede entrar con GitHub) | Publicar el sitio en internet | — |
+
+En Windows, al instalar Python marcar la casilla **"Add Python to PATH"**.
+
+---
+
+## 2. Probarlo en computadora local
+
+Tarda unos 10 minutos. Todos los comandos se escriben en una terminal abierta **dentro de la carpeta del proyecto**.
+
+### 2.1 Crear un entorno virtual
+
+Un entorno virtual es una carpeta `.venv` donde se instalan las librerías del proyecto sin mezclarse con las demás de una computadora.
+
+**Windows (PowerShell):**
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+**macOS o Linux:**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Se sabrá que funcionó porque la línea de la terminal empieza con `(.venv)`. Cada vez que se abra una terminal nueva hay que volver a activarlo (solo la segunda línea).
+
+### 2.2 Instalar las librerías
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+Tarda unos minutos la primera vez.
+
+### 2.3 Entrenar el modelo de redacción
+
+```bash
+python -m datos.entrenar_clasificador
+```
+
+Debe terminar en unos segundos y mostrar algo como `"exactitud": 0.7133`. Crea el archivo `modelos/clasificador.joblib`.
+
+### 2.4 Correr las pruebas
+
+```bash
+python -m pytest -q
+```
+
+Resultado esperado: **`24 passed`**.
+
+### 2.5 Arrancar el servidor
+
+Primero se define la cuenta de **verificador** (la cuenta administradora, que puede cargar comunicados). Cambiar el correo y la contraseña por los que se quiera.
+
+**Windows (PowerShell):**
+```powershell
+$env:ADMIN_EMAIL = "verificador@ejemplo.com"
+$env:ADMIN_PASSWORD = "una-clave-larga-123"
+$env:JWT_SECRET = "cualquier-texto-largo-y-al-azar"
+uvicorn app.main:app --reload
+```
+
+**macOS o Linux:**
+```bash
+export ADMIN_EMAIL="verificador@ejemplo.com"
+export ADMIN_PASSWORD="una-clave-larga-123"
+export JWT_SECRET="cualquier-texto-largo-y-al-azar"
+uvicorn app.main:app --reload
+```
+
+Dejar esa terminal abierta mientras se prueba. Para detener el servidor: `Ctrl + C`.
+
+### 2.6 Usarlo
+
+- **Sitio web:** abre <http://localhost:8000>. Crear una cuenta (contraseña de 8 caracteres o más), pegar una noticia y presionar **Analizar**.
+- **Documentación de la API:** <http://localhost:8000/docs>. Ahí se puede probar cada ruta. Para las que piden sesión, presionar **Authorize** y escribir el correo y la contraseña.
+- **Estado del servidor:** <http://localhost:8000/salud>.
+
+Mientras no se carguen comunicados, todas las noticias saldrán como "Ningún comunicado oficial la respalda". Es lo esperado: falta el paso 3.
+
+En local los datos se guardan en el archivo `local.db` (SQLite). Si se quiere empezar de cero, se debe detener el servidor y borrar ese archivo.
+
+---
+
+## 3. Cargar comunicados de la UADY
+
+Los comunicados se descargan primero en la computadora local y luego se suben a la API (la local o la de Render).
+
+### 3.1 Descargarlos automáticamente
+
+```bash
+python -m datos.scraper_uady --max 150
+```
+
+- Visita hasta 150 páginas de comunicacion.uady.mx/noticias y guarda los datos en `datos/uady/comunicados.jsonl`.
+
+### 3.2 Agregarlos a mano (si el scraper no los encuentra)
+
+Crear un archivo `.txt` por comunicado en `datos/uady/manual/`, con este formato:
+
+```
+Título del comunicado
+https://www.uady.mx/enlace-del-comunicado
+2026-11-20
+Aquí va el texto completo del comunicado...
+Puede ocupar varias líneas.
+```
+
+Línea 1: título. Línea 2: URL (puede quedar vacía). Línea 3: fecha (puede quedar vacía). Desde la línea 4: el texto.
+
+### 3.3 Subirlos a la API
+
+Con el servidor corriendo (paso 2.5), en **otra terminal** con el entorno virtual activado:
+
+```bash
+python -m datos.subir_comunicados --api http://localhost:8000 --email verificador@ejemplo.com
+```
+
+Pide la contraseña del verificador. Debe responder algo como `{'nuevos': 45, 'repetidos': 0, 'comunicados': 45}`. Si se sube dos veces el mismo comunicado, se cuenta como repetido y no se duplica.
+
+Ahora se debe probar en el sitio con un párrafo copiado de un comunicado (debe salir "respaldada") y con el mismo párrafo cambiándole una fecha (debe salir "contradice").
+
+---
+
+## 4. Probar los workers en computadora local
+
+Los **workers** son servicios aparte que calculan las firmas MinHash; la API les reparte el trabajo (procesamiento distribuido). Para probarlos en local se necesitan tres terminales, todas con el entorno virtual activado y la misma clave `WORKER_TOKEN`.
+
+**Terminal 1 y terminal 2 (una con el puerto 8101 y otra con el 8102):**
+```powershell
+$env:WORKER_TOKEN = "clave-compartida-123"      # macOS/Linux: export WORKER_TOKEN="clave-compartida-123"
+uvicorn worker.main:app --port 8101               # en la otra terminal: --port 8102
+```
+
+**Terminal 3 (la API):** las mismas variables del paso 2.5, más:
+```powershell
+$env:WORKER_TOKEN = "clave-compartida-123"
+$env:WORKER_URLS = "http://localhost:8101,http://localhost:8102"
+uvicorn app.main:app
+```
+
+En <http://localhost:8000/docs>, con la sesión del verificador, ejecutar `POST /admin/reindexar` con `modo = distribuido`. La respuesta debe mostrar los dos workers con `"estado": "ok"`.
+
+---
+
+## 5. Publicarlo en Render
+
+Render es un servicio que publica aplicaciones en internet. El archivo `render.yaml` ya describe todo lo que hay que crear, así que no hay que configurar servidores a mano.
+
+### 5.1 Subir el código a GitHub
+
+1. En GitHub, se debe crear un repositorio nuevo **vacío** (puede ser privado).
+2. En la carpeta del proyecto:
+
+```bash
+git init
+git add .
+git commit -m "Detector de noticias falsas UADY"
+git branch -M main
+git remote add origin https://github.com/USUARIO/NOMBRE-DEL-REPO.git
+git push -u origin main
+```
+
+El archivo `.gitignore` evita que se suban `.venv`, `local.db`, `.env`, las noticias crudas, el modelo entrenado (Render lo entrena solo) y los comunicados descargados de la UADY (esos se suben por la API, paso 5.3, para no republicarlos en GitHub).
+
+### 5.2 Crear los servicios en Render
+
+1. Entrar a <https://dashboard.render.com> y conectar la cuenta de GitHub.
+2. Presionar **New → Blueprint** y elegir el repositorio.
+3. Render mostrará lo que va a crear:
+   - `noticias-db`: base de datos PostgreSQL
+   - `noticias-api`: la API y el sitio web
+   - `noticias-worker-1` y `noticias-worker-2`: los workers
+4. Se pedirán tres valores:
+   - `ADMIN_EMAIL` y `ADMIN_PASSWORD`: la cuenta verificador del sitio publicado.
+   - `MONGODB_URI`: **déjarlo vacío.** Así el texto de las noticias se guarda como JSON en PostgreSQL. Solo se llena si se quiere crear una base gratuita en MongoDB .
+5. Presionar **Apply**. El primer despliegue tarda varios minutos.
+
+`JWT_SECRET` (firma de las sesiones) y `WORKER_TOKEN` (clave entre la API y los workers) los genera Render solo.
+
+### 5.3 Comprobar que funciona
+
+1. En el panel de Render, abrir `noticias-api` y copiar su URL (algo como `https://noticias-api-xxxx.onrender.com`).
+2. Abrir `URL/salud`. Debe decir `"estado": "ok"` y `"modelo_cargado": true`.
+3. En `noticias-api` → **Environment**, revisar que `WORKER_1_URL` y `WORKER_2_URL` tengan las URLs de los workers. Si están vacías, se deben cópiar a mano desde la página de cada worker y guardar.
+4. Subir los comunicados al sitio publicado:
+
+```bash
+python -m datos.subir_comunicados --api https://noticias-api-xxxx.onrender.com --email EL_ADMIN_EMAIL_QUE_PUSISTE
+```
+
+5. En `URL/docs`, con la sesión del verificador, ejecutar `POST /admin/reindexar` con `modo = distribuido`.
+
+### 5.4 Límites del plan gratuito
+
+- Cada servicio **se duerme tras 15 minutos sin visitas** y tarda cerca de un minuto en despertar.
+- La base de datos gratuita **expira 30 días después de crearse**.
+- Detalles: <https://render.com/docs/free>.
